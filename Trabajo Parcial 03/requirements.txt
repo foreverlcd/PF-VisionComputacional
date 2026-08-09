@@ -1,0 +1,12 @@
+numpy
+pandas
+matplotlib
+seaborn
+opencv-python-headless
+scikit-image
+scikit-learn
+tqdm
+pyyaml
+pytest
+jupyter
+ipykernel

@@ -1,0 +1,3 @@
+config,modelo,imgsz,epochs,patience,batch
+A,yolov8n.pt,640,150,30,16
+B,yolov8s.pt,640,150,30,16
