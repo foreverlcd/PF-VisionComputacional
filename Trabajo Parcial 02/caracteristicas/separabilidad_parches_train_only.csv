@@ -1,0 +1,10 @@
+feature,mean_pos_train,mean_neg_train,cohen_d_abs,decision,nota
+max_overlap_defecto,1.0,0.0,999999999.9999999,fuerte,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.
+y_defecto,1.0,0.0,999999999.9999999,fuerte,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.
+patch_canny_density,0.06789422487251205,0.08189651598169027,0.18984330256563253,debil_o_redundante,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.
+patch_std_gray,7.71770704884438,8.605498669591787,0.17903674466173242,debil_o_redundante,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.
+patch_mean_gray,103.69994258196196,107.21857546434131,0.08772992568559894,debil_o_redundante,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.
+patch_mask_coverage,0.8938961869879278,0.9034462497658926,0.060534072217137885,debil_o_redundante,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.
+patch_laplacian_var,130.66788113426142,133.51006192201325,0.051098174824193605,debil_o_redundante,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.
+patch_size_px,384.0,384.0,0.0,debil_o_redundante,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.
+patch_feature_size_px,256.0,256.0,0.0,debil_o_redundante,Diagnóstico exploratorio sin usar valid/test; no es métrica final del modelo.

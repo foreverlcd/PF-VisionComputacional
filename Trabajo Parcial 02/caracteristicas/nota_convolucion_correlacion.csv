@@ -1,0 +1,3 @@
+﻿tema,definicion,idea_clave,uso_en_pipeline
+convolucion,Aplica un kernel rotado 180 grados sobre vecindades de la imagen.,"Si el kernel es simétrico, puede coincidir con correlación; si es direccional, cambia la respuesta.","Filtros de gradiente, Laplaciano, Gabor y realce de bordes/textura."
+correlacion,Aplica el kernel sin rotarlo sobre vecindades de la imagen.,Es común en implementación práctica de filtrado; con kernels simétricos equivale a convolución.,"Comparación local de patrones, plantillas y respuestas orientadas."

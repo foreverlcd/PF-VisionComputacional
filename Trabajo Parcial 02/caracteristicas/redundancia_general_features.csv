@@ -1,0 +1,6 @@
+dataset,feature_a,feature_b,abs_corr_train,accion
+general,bbox_w_px,ancho_max_px,1.0,posible_redundancia
+general,bbox_h_px,alto_total_px,1.0,posible_redundancia
+general,green_leak_ratio_initial,green_raw_ratio_initial,0.9938797102125297,posible_redundancia
+general,lbp_entropy,lbp_uniformity,0.9927856655714389,posible_redundancia
+general,fft_energy_low_ratio,fft_energy_high_ratio,0.9999999999986698,posible_redundancia

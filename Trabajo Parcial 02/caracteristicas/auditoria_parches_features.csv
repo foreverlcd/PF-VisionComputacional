@@ -1,0 +1,8 @@
+dataset,feature,missing_ratio_train,n_unique_train,std_train,mean_train,decision
+parches,max_overlap_defecto,0.0,2,0.2438247781853902,0.9365493263798349,candidata
+parches,patch_size_px,0.0,1,0.0,384.0,revisar
+parches,patch_mean_gray,0.0,2301,40.88122392271763,103.92320220857098,candidata
+parches,patch_std_gray,0.0,2301,4.606232251471752,7.774038025215141,candidata
+parches,patch_laplacian_var,0.0,2301,52.792054334852175,130.8482194197946,candidata
+parches,patch_mask_coverage,0.0,1047,0.1693125826656651,0.8945021449043045,candidata
+parches,patch_feature_size_px,0.0,1,0.0,256.0,revisar

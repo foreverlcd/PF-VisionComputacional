@@ -1,0 +1,4 @@
+﻿split,imagenes,labels_existentes,imagenes_sin_label,labels_vacios,anotaciones_yolo
+train,86,86,0,2,2155
+valid,11,11,0,0,245
+test,10,10,0,0,218

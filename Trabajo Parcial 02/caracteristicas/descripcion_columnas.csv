@@ -1,0 +1,55 @@
+columna,descripcion
+id_imagen,Identificador único derivado del nombre de archivo original.
+archivo_imagen,Nombre de la imagen original en el dataset.
+split,"Partición del dataset: train, valid o test."
+lado,Cara de la prenda. Se marca no_especificado porque el dataset no codifica frontal/posterior explícitamente.
+region,"Región funcional: prenda_completa, cuerpo, manga_izquierda, manga_derecha o fuera_prenda."
+class_id,Índice de clase leído desde etiqueta YOLO.
+clase_defecto,Nombre de clase leído desde data.yaml.
+"x_center_norm, y_center_norm",Centro del bbox YOLO en coordenadas normalizadas.
+"bbox_w_norm, bbox_h_norm",Ancho y alto del bbox YOLO en coordenadas normalizadas.
+"bbox_x1, bbox_y1, bbox_x2, bbox_y2",Coordenadas absolutas del bbox en píxeles.
+area_bbox_px2,Área del defecto anotado en píxeles cuadrados.
+area_prenda_px2,Área de la máscara segmentada de la prenda o región.
+perimetro_prenda_px,Perímetro del contorno principal en píxeles.
+"bbox_w_px, bbox_h_px",Dimensiones de la caja envolvente de la prenda o región.
+aspect_ratio_bbox,Relación ancho/alto de la caja envolvente.
+solidez,Área del contorno dividida entre área del casco convexo.
+extent,Área del contorno dividida entre área de su bounding box.
+color_i_hex,Color dominante i en formato hexadecimal.
+color_i_rgb,Color dominante i en formato RGB.
+color_i_prop,Proporción del color dominante i dentro de la máscara.
+color_i_deltaE76_ref,Distancia ΔE CIE76 frente al color de referencia simulado más cercano.
+color_mask_px,Número de píxeles realmente usados para el cálculo de color después de excluir fondo.
+color_mask_coverage,Proporción de la región que quedó como evidencia cromática válida.
+green_leak_ratio_initial,Proporción de píxeles verdes conectados al fondo dentro de la máscara inicial; audita fuga de fondo sin borrar prenda verde interna.
+bg_connected_ratio_initial,Proporción de la región conectada al fondo estimado desde el borde; se excluye del cálculo de color.
+green_ratio_final_color_mask,Proporción de píxeles verdes que quedan en la máscara cromática final; no implica error si la prenda realmente es verde.
+green_raw_ratio_initial,Proporción de píxeles con tono verde dentro de la máscara antes de validar similitud con fondo.
+border_like_ratio_initial,Proporción de píxeles similares al borde de imagen dentro de la máscara inicial.
+color_mask_status,"Estado del refinamiento cromático: estricto/relajado sin fondo conectado, núcleo conservador o falla."
+lbp_entropy,Entropía del histograma LBP; mide diversidad de microtextura.
+lbp_uniformity,Uniformidad del histograma LBP; mayor valor indica textura menos diversa.
+textura_gabor_mean,Respuesta media absoluta de filtros Gabor multi-orientación.
+bordes_canny_density,Densidad de píxeles de borde Canny dentro de la máscara.
+laplacian_var,Varianza del Laplaciano; proxy de nitidez y discontinuidad.
+orientacion_dominante_grados,Orientación dominante de gradientes ponderada por magnitud.
+fft_energy_high_ratio,Proporción de energía espectral en frecuencias altas.
+periodicidad_score,Pico de autocorrelación del perfil de intensidad; proxy de repetición.
+simetria_ssim_lr,SSIM entre mitad izquierda reflejada y mitad derecha de la región.
+id_parche,Identificador único del parche exportado.
+tiene_defecto,"si/no, según provenga de anotación YOLO o muestreo negativo."
+ruta_parche,Ruta relativa del parche exportado.
+ruta_mascara_parche,Ruta relativa de la máscara de prenda correspondiente al parche.
+ruta_visualizacion_parche,Ruta relativa de la visualización del parche con máscara y bbox local.
+patch_mask_coverage,Proporción del parche ocupada por prenda; permite detectar parches dominados por fondo.
+"bbox_x1_local, bbox_y1_local, bbox_x2_local, bbox_y2_local",Coordenadas del defecto dentro del parche positivo.
+defect_inside_mask_ratio,Fracción del bbox positivo que cae dentro de la máscara de prenda.
+max_overlap_defecto,Máximo solapamiento de un parche negativo con defectos; debe ser 0 para negativos limpios.
+diagnostico_calidad.csv,"Archivo de auditoría por imagen: fuga de verde, cobertura cromática, regiones, parches y diagnósticos de umbral/morfología."
+"otsu_area_ratio, adaptive_area_ratio, otsu_corrected_area_ratio",Diagnóstico comparativo de umbrales; documenta por qué no se confía ciegamente en un único umbral global.
+"raw_green_components, final_mask_components",Número de componentes antes/después de limpieza; evidencia el efecto de morfología y componente principal.
+auditoria_*_features.csv,"Archivos de auditoría train-only para detectar variables constantes, faltantes o no recomendables."
+redundancia_*_features.csv,Pares de variables con correlación alta en train; posibles características redundantes.
+separabilidad_parches_train_only.csv,Ranking exploratorio de características de parches calculado solo con train para evitar fuga de información.
+protocolo_sin_fuga_y_metricas.csv,Reglas de evaluación futura: normalización/selección/PCA solo con train y métricas más allá de accuracy.

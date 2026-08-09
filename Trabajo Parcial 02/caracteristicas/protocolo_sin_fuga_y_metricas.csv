@@ -1,0 +1,6 @@
+tema,regla
+Split,train se usa para calibrar decisiones; valid/test no se usan para ajustar umbrales ni seleccionar características.
+Normalización,Toda media/desviación o normalización aprendida debe estimarse con train y aplicarse a valid/test.
+PCA,"No se aplica como mejora automática; si se usa en trabajo final, se ajusta solo con train y se evalúa por recall/F1, no solo por varianza."
+Selección,Las variables redundantes/no discriminatorias se detectan en train; valid/test quedan para evaluación honesta.
+Métrica,"En defectos pequeños/desbalanceados se prioriza recall de defecto, además de precisión, F1, matriz de confusión y mAP."
