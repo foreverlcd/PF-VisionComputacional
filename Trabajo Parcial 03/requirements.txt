@@ -10,3 +10,13 @@ pyyaml
 pytest
 jupyter
 ipykernel
+
+# Módulo 1 (YOLO): este equipo tiene GPU NVIDIA con CUDA funcional, así que
+# el entrenamiento corre localmente (notebooks/02b_modulo1_train_eval_gpu.ipynb)
+# en vez de depender de Colab. `pip install torch torchvision` (sin índice
+# especial) trae el build con soporte CUDA vía las wheels nvidia-*; en un
+# equipo sin GPU, instalar la variante CPU-only desde
+# https://download.pytorch.org/whl/cpu en su lugar.
+torch
+torchvision
+ultralytics

@@ -360,6 +360,36 @@ def segment_by_green_hsv_precise(img_bgr):
     return clean_mask_green_style(fg, solid=True)
 
 
+def green_background_mask_strict(img_bgr):
+    """
+    Variante de ``green_background_mask_basic`` con piso de saturación (S)
+    más alto: 45/30 en vez de 20/10.
+
+    Agregada en TP03 tras auditar las 107 imágenes del dataset: en prendas
+    oscuras o grisáceas, el tono (H) de la tela puede caer "por azar" dentro
+    del rango 25-110 usado para el fondo verde aunque la tela tenga poca
+    saturación real -- a diferencia del fondo verde real, medido en una
+    muestra de este dataset con S en el rango 35-89 (percentil 5-95,
+    mediana ~51). Un piso de saturación más alto reduce falsos positivos de
+    "fondo" sobre tela oscura sin perder sensibilidad real (ver
+    ``notebooks/01_setup_and_reuse_check.ipynb``, sección de mejora de
+    segmentación, para el antes/después medido).
+    """
+    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    lower_green_1 = np.array([35, 45, 20], dtype=np.uint8)
+    upper_green_1 = np.array([100, 255, 255], dtype=np.uint8)
+    lower_green_2 = np.array([25, 30, 10], dtype=np.uint8)
+    upper_green_2 = np.array([110, 255, 255], dtype=np.uint8)
+    return cv2.bitwise_or(cv2.inRange(hsv, lower_green_1, upper_green_1),
+                           cv2.inRange(hsv, lower_green_2, upper_green_2))
+
+
+def segment_by_green_hsv_strict(img_bgr):
+    bg = green_background_mask_strict(img_bgr)
+    fg = cv2.bitwise_not(bg)
+    return clean_mask_green_style(fg, solid=True)
+
+
 def segment_by_border_lab(img_bgr):
     h, w = img_bgr.shape[:2]
     lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
@@ -451,6 +481,22 @@ def segment_by_grabcut_hybrid(img_bgr, seed_mask=None):
 
 
 def mask_green_leak_ratio(img_bgr, mask):
+    """
+    Se probó (y se descartó) usar ``green_background_mask_strict`` aquí en
+    vez de ``green_background_mask_basic``: mejoraba el caso
+    img_20260423_184205 (tela oscura, candidato `green_hsv_strict`
+    visualmente correcto pero leak=0.70 con la definición laxa), pero
+    causaba una regresión real en img_20260423_191913 (encuadre donde la
+    prenda ocupa ~82% del cuadro): ahí la fuga "laxa" (0.438) detectaba
+    correctamente que la máscara rápida capturaba solo el 25% de la prenda
+    real -- señal que la definición estricta (0.006) no veía y dejaba pasar
+    una máscara incompleta como si fuera buena. Se prioriza no regresionar
+    casos ya validados; el caso 184205 se maneja en cambio con
+    ``mask_is_suspicious`` (marca la máscara como sospechosa igual, aunque
+    no siempre se corrija con un candidato mejor) y con el nuevo candidato
+    ``green_hsv_strict`` en la cascada, que sí se elige cuando además pasa
+    este mismo chequeo laxo (ver ``segment_garment``).
+    """
     mask_bool = mask > 0
     if np.sum(mask_bool) == 0:
         return 1.0
@@ -488,9 +534,28 @@ def combined_candidate_score(img_bgr, mask):
 
 
 def mask_is_suspicious(img_bgr, mask):
+    """
+    Además de los 3 criterios originales de TP02 (área muy chica/grande,
+    fuga de verde alta), se agrega un piso de ``mask_quality_score``.
+
+    Mejora encontrada durante TP03: en prendas oscuras o grisáceas con una
+    banda de patrón más clara, ``green_hsv_fast`` a veces solo captura la
+    banda (o un fragmento conexo grande pero incompleto) porque el resto de
+    la tela, muy desaturada, cae dentro del rango de tono (H) laxo usado
+    para el fondo verde aunque su saturación real sea baja. El área
+    resultante puede quedar apenas por encima de 0.02 (p. ej. 0.021) y no
+    disparaba ningún criterio anterior, dejando pasar máscaras muy
+    incompletas sin pasar por el fallback LAB/CLAHE/GrabCut.
+    ``mask_quality_score`` (área × circularidad × llenado de bbox) sí
+    separa estos casos con claridad: en una auditoría de las 107 imágenes
+    del dataset, los casos confirmados visualmente como incompletos
+    puntuaron <0.19 mientras que el resto del dataset puntuó >=0.257
+    (ver notebook 01, sección de mejora de segmentación).
+    """
     area_ratio = float(np.mean(mask > 0))
     leak = mask_green_leak_ratio(img_bgr, mask)
-    return (area_ratio < 0.02) or (area_ratio > 0.88) or (leak > 0.18)
+    quality = mask_quality_score(mask)
+    return (area_ratio < 0.02) or (area_ratio > 0.88) or (leak > 0.18) or (quality < 0.20)
 
 
 def mask_fails_hard_safety(img_bgr, mask, max_area_ratio=0.55, max_green_leak=0.25):
@@ -516,7 +581,11 @@ def segment_garment(img_bgr):
 
     cand_lab = segment_by_border_lab(img_bgr)
     cand_clahe = segment_by_clahe_otsu(img_bgr)
-    candidates = [("green_hsv", cand_green), ("border_lab", cand_lab), ("clahe_otsu", cand_clahe)]
+    cand_green_strict = segment_by_green_hsv_strict(img_bgr)
+    candidates = [
+        ("green_hsv", cand_green), ("border_lab", cand_lab), ("clahe_otsu", cand_clahe),
+        ("green_hsv_strict", cand_green_strict),
+    ]
     best_name, best_mask = best_safe_candidate(img_bgr, candidates)
 
     if USE_GRABCUT_ON_SUSPICIOUS and mask_is_suspicious(img_bgr, best_mask):

@@ -1,1 +1,6 @@
+# Solo necesario para notebooks/02c_modulo1_colab_train_eval_alternativa.ipynb
+# (alternativa documentada por si se reproduce este trabajo sin GPU local;
+# Colab ya trae ultralytics/torch con CUDA preinstalados, normalmente no
+# hace falta instalar nada más). El entrenamiento real de este proyecto usa
+# la GPU local (ver requirements.txt) vía 02b_modulo1_train_eval_gpu.ipynb.
 ultralytics

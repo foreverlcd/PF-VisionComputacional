@@ -1,19 +1,20 @@
 """
 Módulo 1 de TP03: helpers de detección de huecos/puntos corridos (YOLOv8).
 
-El entrenamiento real corre en Google Colab
-(``notebooks/02b_modulo1_colab_train_eval.ipynb``, ver ese notebook para el
-detalle de configuraciones comparadas y métricas) porque este equipo no
-tiene CUDA disponible en Linux. Este módulo solo da la interfaz de
-**inferencia** que usa `integration.py`: carga los pesos entrenados (si ya
-existen) y produce detecciones en un formato estándar reusable por el
-pipeline. Si los pesos todavía no están disponibles (el usuario no ha
-corrido el notebook de Colab), se degrada de forma explícita en vez de
+El entrenamiento real corre localmente en GPU
+(``notebooks/02b_modulo1_train_eval_gpu.ipynb`` -- este equipo sí tiene una
+GPU NVIDIA con CUDA funcional). ``02c_modulo1_colab_train_eval_alternativa.ipynb``
+queda documentado como alternativa por si alguien reproduce este trabajo sin
+GPU local. Este módulo solo da la interfaz de **inferencia** que usa
+``integration.py``: carga los pesos entrenados (si ya existen) y produce
+detecciones en un formato estándar reusable por el pipeline. Si los pesos
+todavía no están disponibles, se degrada de forma explícita en vez de
 fallar o inventar resultados.
 """
 
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
 DEFAULT_WEIGHTS_CANDIDATES = [
@@ -24,16 +25,50 @@ DEFAULT_WEIGHTS_CANDIDATES = [
 
 def find_trained_weights(tp03_root: Path):
     """
-    Busca pesos entrenados ya descargados de Colab (ver Sección 9 de
-    ``02b_modulo1_colab_train_eval.ipynb``, que empaqueta
-    ``resultados_modulo1_colab.zip`` para descomprimir dentro de
-    ``results/modulo1/``). Devuelve el primer path que exista, o ``None``.
+    Devuelve los pesos entrenados a usar, o ``None`` si aún no se entrenó
+    nada.
+
+    Prioridad: si existe ``results/modulo1/comparacion_configuraciones.csv``
+    (generado por ``02b_modulo1_train_eval_gpu.ipynb``), se usan los pesos de
+    la configuración con **mayor Recall** -- la métrica prioritaria de este
+    módulo según el PDF, no necesariamente la primera entrenada. Si no
+    existe ese CSV pero sí hay pesos sueltos (p. ej. bajados de Colab), se
+    usa el primero encontrado en ``DEFAULT_WEIGHTS_CANDIDATES`` como respaldo.
     """
+    tp03_root = Path(tp03_root)
+    comparison_csv = tp03_root / "results" / "modulo1" / "comparacion_configuraciones.csv"
+    if comparison_csv.exists():
+        with open(comparison_csv, newline="", encoding="utf-8") as f:
+            rows = [r for r in csv.DictReader(f) if r.get("recall")]
+        if rows:
+            best = max(rows, key=lambda r: float(r["recall"]))
+            weights = (tp03_root / "results" / "modulo1" / "entrenamientos"
+                       / f"config_{best['config']}" / "weights" / "best.pt")
+            if weights.exists():
+                return weights
+
     for rel in DEFAULT_WEIGHTS_CANDIDATES:
-        p = Path(tp03_root) / rel
+        p = tp03_root / rel
         if p.exists():
             return p
     return None
+
+
+def find_best_conf_threshold(tp03_root: Path, default=0.25):
+    """
+    Umbral de confianza de mejor F1 (ver ``barrido_umbral_confianza.csv`` de
+    ``02b_modulo1_train_eval_gpu.ipynb``, Sección 4). Si aún no existe ese
+    barrido, se usa ``default``.
+    """
+    sweep_csv = Path(tp03_root) / "results" / "modulo1" / "barrido_umbral_confianza.csv"
+    if not sweep_csv.exists():
+        return default
+    with open(sweep_csv, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    if not rows:
+        return default
+    best = max(rows, key=lambda r: float(r["f1"]))
+    return float(best["umbral_confianza"])
 
 
 class DefectDetector:
