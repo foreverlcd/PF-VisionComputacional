@@ -77,7 +77,7 @@ sistema real basado en este detector dejaría pasar aproximadamente 6 de cada
 10 defectos reales sin detectar — inaceptable para control de calidad
 automático sin supervisión humana adicional. La regla de decisión global
 compensa esto siendo conservadora (cualquier defecto detectado rechaza la
-prenda), lo que produce el efecto contrario: 100/107 imágenes quedan
+prenda), lo que produce el efecto contrario: 101/107 imágenes quedan
 `RECHAZADO` (ver [05_integracion.md](05_integracion.md)), es decir, muchas
 prendas sin defecto real terminarían igual en revisión manual. El cuello de
 botella real del pipeline completo es el Módulo 1, no los otros 3.
@@ -90,7 +90,8 @@ botella real del pipeline completo es el Módulo 1, no los otros 3.
 2. Filtrar o ponderar resultados del Módulo 4 por `segmentacion_sospechosa`.
 3. Calibración física real para el Módulo 2 (patrón de referencia visible en
    la foto) en vez de reportar solo en píxeles.
-4. Resolver la inconsistencia de umbral del Módulo 3 (9.0 empírico vs. 12.0
-   hardcodeado) — ver [03_modulo3_color.md](03_modulo3_color.md).
+4. ~~Resolver la inconsistencia de umbral del Módulo 3~~ — corregido, ver
+   [03_modulo3_color.md](03_modulo3_color.md) y
+   [07_decisiones_y_correcciones.md](07_decisiones_y_correcciones.md).
 5. Mejorar la captura fotográfica específicamente de mangas (mejor encuadre,
    más resolución), motivado directamente por el hallazgo cruzado de arriba.

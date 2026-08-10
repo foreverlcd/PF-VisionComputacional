@@ -16,6 +16,7 @@ con ``split=="train"`` siguiendo el protocolo anti-fuga de TP02
 
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
 import cv2
@@ -173,6 +174,27 @@ def verify_against_specific_model(dominant_colors, modelo, threshold=12.0):
         return {**d, "modelo": modelo["modelo"], "resultado": "SIN_COLOR_EXTRAIDO"}
     resultado = "APROBADO" if d["deltaE_mejor"] <= threshold else "RECHAZADO"
     return {**d, "modelo": modelo["modelo"], "resultado": resultado}
+
+
+def find_best_deltae_threshold(tp03_root, default=12.0):
+    """
+    Umbral ΔE76 que maximiza (tasa_aprobacion_positivo + tasa_rechazo_negativo)
+    -- ver ``barrido_umbral_deltaE.csv`` de ``04_modulo3_color.ipynb``, Sección 4
+    (caso positivo: modelo más cercano; caso negativo: segundo modelo más
+    cercano). Mismo patrón que ``defects_yolo.find_best_conf_threshold()``
+    para el Módulo 1: lee el umbral justificado empíricamente en vez de
+    hardcodearlo en el pipeline de integración. Si aún no existe ese
+    barrido, se usa ``default``.
+    """
+    sweep_csv = Path(tp03_root) / "results" / "modulo3" / "barrido_umbral_deltaE.csv"
+    if not sweep_csv.exists():
+        return default
+    with open(sweep_csv, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    if not rows:
+        return default
+    best = max(rows, key=lambda r: float(r["suma"]))
+    return float(best["umbral_deltaE"])
 
 
 # =====================================================================

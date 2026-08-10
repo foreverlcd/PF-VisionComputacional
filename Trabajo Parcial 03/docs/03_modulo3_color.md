@@ -67,28 +67,38 @@ Regla de selección de umbral: maximizar
 barrido de 1 a 40. Resultado: **`umbral_elegido = 9.0`**
 (aprobación_positivo=0.91, rechazo_negativo=0.97).
 
-## ⚠️ Umbral empírico (9.0) vs. umbral realmente usado en el pipeline (12.0)
+## Umbral empírico conectado al pipeline (corregido)
 
-**Esto quedó pendiente de corregir, documentado aquí para quien continúe:**
-el umbral que el barrido de la Sección 4 justifica empíricamente es 9.0, pero
-ni `color_check.verify_color()` (`threshold=12.0` por defecto) ni la llamada
-a `integration.process_image()` en `notebooks/06_integracion_pipeline.ipynb`
-(no pasa `color_threshold` explícito, así que usa ese default de 12.0) leen
-ese valor. Es la misma clase de problema que `defects_yolo.py` ya resuelve
-para el Módulo 1 con `find_best_conf_threshold()` (lee el CSV del barrido en
-vez de hardcodear un valor) — a `color_check.py` le falta el equivalente
-(algo como `find_best_deltae_threshold()` leyendo
-`results/modulo3/colores.csv` o un CSV dedicado del barrido).
+Originalmente el umbral que el barrido de la Sección 4 justifica
+empíricamente (9.0) no llegaba a usarse en el pipeline real: ni
+`color_check.verify_color()` (`threshold=12.0` por defecto) ni la llamada a
+`integration.process_image()` en `notebooks/06_integracion_pipeline.ipynb`
+leían ese valor — quedaba solo impreso en el notebook. Se corrigió con el
+mismo patrón que ya usa `defects_yolo.py` para el Módulo 1
+(`find_best_conf_threshold()`, que lee el CSV del barrido en vez de
+hardcodear un valor):
 
-Impacto medido: con las 107 imágenes, **7 cambian de veredicto** entre
-threshold=9.0 y threshold=12.0 (`resultado_color`: 104 APROBADO/3 RECHAZADO
-con 12.0, vs. 97 APROBADO/10 RECHAZADO con 9.0 en el barrido). No cambia el
-conteo de `resultado_global` de forma visible porque el Módulo 1 (defectos)
-ya rechaza 100/107 imágenes independientemente del color, pero si el Módulo 1
-mejora en el futuro (más datos, mejor recall), esta inconsistencia sí
-empezaría a importar. Queda como pendiente concreto, no se tocó en esta
-sesión de documentación para no mezclar un cambio de comportamiento con
-trabajo de documentación.
+1. `04_modulo3_color.ipynb` (Sección 4) ahora persiste el barrido completo a
+   `results/modulo3/barrido_umbral_deltaE.csv` (umbral, tasa de aprobación
+   del caso positivo, tasa de rechazo del caso negativo, y su suma).
+2. `color_check.find_best_deltae_threshold(tp03_root, default=12.0)` lee ese
+   CSV y devuelve el umbral con mayor suma (9.0 en este dataset); si el
+   barrido todavía no se corrió, cae al `default`.
+3. `06_integracion_pipeline.ipynb` llama a `cc.find_best_deltae_threshold()`
+   y pasa el resultado como `color_threshold` a `integ.process_image()` en
+   vez de dejarlo en el default hardcodeado.
+
+**Impacto medido tras la corrección** (107 imágenes, threshold 9.0 en vez de
+12.0): `resultado_color` pasó de 104 APROBADO/3 RECHAZADO a **97
+APROBADO/10 RECHAZADO** (ahora coincide exactamente con
+`resultado_caso_positivo` del barrido, como debía ser). `resultado_global`
+pasó de 100 RECHAZADO/5 APROBADO/2 OBSERVADO a **101 RECHAZADO/4
+APROBADO/2 OBSERVADO** — solo 1 imagen cruzó de APROBADO a RECHAZADO,
+porque las otras 9 que cambiaron de veredicto de color ya estaban
+RECHAZADAS por el Módulo 1 de todos modos. Test de regresión:
+`tests/test_color_check.py::test_find_best_deltae_threshold_*` (2 tests
+nuevos, con CSV sintético en `tmp_path`, mismo patrón que los tests
+equivalentes de `defects_yolo.py`).
 
 ## Preguntas obligatorias
 

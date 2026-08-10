@@ -90,6 +90,23 @@ def test_color_distance_zero_for_identical_lab():
     assert d["deltaE_principal"] == pytest.approx(0.0, abs=1e-6)
 
 
+def test_find_best_deltae_threshold_returns_default_when_missing(tmp_path):
+    assert c.find_best_deltae_threshold(tmp_path, default=12.0) == 12.0
+
+
+def test_find_best_deltae_threshold_picks_max_suma(tmp_path):
+    modulo3 = tmp_path / "results" / "modulo3"
+    modulo3.mkdir(parents=True)
+    (modulo3 / "barrido_umbral_deltaE.csv").write_text(
+        "umbral_deltaE,tasa_aprobacion_positivo,tasa_rechazo_negativo,suma\n"
+        "5,0.60,0.99,1.59\n"
+        "9,0.91,0.97,1.88\n"
+        "15,0.99,0.70,1.69\n",
+        encoding="utf-8",
+    )
+    assert c.find_best_deltae_threshold(tmp_path) == 9.0
+
+
 @pytest.mark.skipif(not TP02_ROOT.exists(), reason="Carpeta 'Trabajo Parcial 02' no encontrada")
 def test_extract_dominant_colors_avoids_green_background_on_clean_sample():
     split, stem = "train", "img_20260423_183358_jpg.rf.09684d89ec1ae536a1125b76182a51a0"

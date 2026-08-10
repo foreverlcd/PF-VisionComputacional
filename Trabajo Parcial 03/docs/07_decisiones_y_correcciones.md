@@ -109,11 +109,15 @@ todo el rango barrido (0-40) sin aportar información. Se corrigió usando el
 lo que dio una curva genuinamente informativa y permitió justificar el umbral
 elegido (9.0) con datos reales en vez de una prueba trivial.
 
-**Pendiente relacionado, no corregido todavía**: ese umbral de 9.0 no está
-conectado al pipeline real (`color_check.verify_color`/`integration.py` usan
-un default hardcodeado de 12.0) — ver la sección "⚠️" en
-[03_modulo3_color.md](03_modulo3_color.md) para el detalle e impacto medido
-(7 imágenes de 107 cambian de veredicto entre ambos umbrales).
+**Corrección relacionada, en un segundo paso**: ese umbral de 9.0 tampoco
+estaba conectado al pipeline real (`color_check.verify_color`/`integration.py`
+usaban un default hardcodeado de 12.0, nunca leían el resultado del barrido).
+Se corrigió agregando `color_check.find_best_deltae_threshold()` (mismo
+patrón que `defects_yolo.find_best_conf_threshold()` del Módulo 1) y
+persistiendo el barrido a `results/modulo3/barrido_umbral_deltaE.csv` para
+que hubiera algo que leer. Ver el detalle e impacto medido (9/107 imágenes
+cambiaron de veredicto de color; 1/107 cambió de `resultado_global`) en
+[03_modulo3_color.md](03_modulo3_color.md).
 
 ## 6. Decisión de infraestructura: GPU local en vez de solo Colab
 

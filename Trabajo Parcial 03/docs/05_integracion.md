@@ -20,7 +20,7 @@ Corrido sobre las 107 imágenes (train+valid+test, notebook 06), toma
 |---|---|---|
 | 1 — Defectos | `_decide_defectos` | `SIN_EVALUAR` si no hay detector cargado; si no, `RECHAZADO` si `defectos_detectados_total > 0`, si no `APROBADO` |
 | 2 — Dimensional | `_decide_dimensional` | Sin ficha en cm no hay tolerancia real que comparar (limitación documentada en [02_modulo2_dimensional.md](02_modulo2_dimensional.md)); usa como único criterio objetivo la calidad de la segmentación: `OBSERVADO` si `segmentacion_sospechosa`, si no `APROBADO` |
-| 3 — Color | `cc.verify_color` | `RECHAZADO` si `deltaE_mejor > threshold` (default 12.0 — ver la inconsistencia con el umbral empírico de 9.0 documentada en [03_modulo3_color.md](03_modulo3_color.md)), si no `APROBADO` |
+| 3 — Color | `cc.verify_color` | `RECHAZADO` si `deltaE_mejor > threshold` (`threshold` = `cc.find_best_deltae_threshold()`, el umbral empírico del barrido de la Sección 4 del notebook 04, ver [03_modulo3_color.md](03_modulo3_color.md) — no el default de 12.0 de la función), si no `APROBADO` |
 | 4 — Patrón | `_decide_patron` | `SIN_EVALUAR` si no se generaron parches; `OBSERVADO` si `pct_parches_irregulares >= 20%` (`TEXTURE_IRREGULAR_OBSERVADO_PCT`), si no `APROBADO` |
 
 ## Regla de decisión global (`decide_global`)
@@ -50,9 +50,9 @@ información incompleta.
 |---|---|
 | `resultado_defectos` | RECHAZADO 100, APROBADO 7 |
 | `resultado_dimensional` | APROBADO 77, OBSERVADO 30 |
-| `resultado_color` | APROBADO 104, RECHAZADO 3 |
+| `resultado_color` | APROBADO 97, RECHAZADO 10 |
 | `resultado_patron` | APROBADO 92, OBSERVADO 13, SIN_EVALUAR 2 |
-| **`resultado_global`** | **RECHAZADO 100, APROBADO 5, OBSERVADO 2** |
+| **`resultado_global`** | **RECHAZADO 101, APROBADO 4, OBSERVADO 2** |
 
 El resultado global está dominado casi por completo por el Módulo 1: como su
 precisión es baja (0.589 en el mejor caso, ver
@@ -61,7 +61,7 @@ imagen dispara al menos un falso positivo de defecto y queda `RECHAZADO`. Esto
 es consistente con los números del módulo, no es un bug de la regla de
 decisión — pero sí es una limitación real a mencionar en el informe: **con
 este detector, el sistema es demasiado estricto en la práctica** (tasa de
-rechazo del 93% sobre un dataset donde presumiblemente no todas las prendas
+rechazo del 94% sobre un dataset donde presumiblemente no todas las prendas
 tienen defecto real). Mejorar el Módulo 1 (más datos de entrenamiento, mejor
 umbral, o exigir un mínimo de confianza más alto) tendría el mayor impacto en
 hacer el veredicto global útil.
