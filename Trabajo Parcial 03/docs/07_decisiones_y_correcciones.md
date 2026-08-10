@@ -152,3 +152,140 @@ con soporte CUDA) dentro de un venv sobre `/tmp` agotó el espacio del tmpfs
   inválido (`nbformat.validate` falla con `'outputs' is a required
   property`). Al cambiar el tipo de una celda, usar `edit_mode="delete"`
   seguido de `edit_mode="insert"` con `cell_type` explícito, no `replace`.
+
+## 8. `largest_connected_component` descartaba mangas completas cuando el umbral las desconectaba del torso
+
+**Síntoma** (detectado revisando visualmente gráficos ya generados, no solo
+números): `casos_problematicos.png` mostraba un caso rotulado
+"prenda_muy_oscura_inversion_mascara" con el contorno de medición trazando
+casi todo el fondo en vez de la prenda. Auditando `mediciones.csv` en busca
+de proporciones anatómicamente imposibles (ancho de manga ≥ ancho de pecho,
+o ancho de puño ≥ 60% del ancho de pecho) aparecieron **25 filas** así; 23
+ya estaban correctamente marcadas `segmentacion_sospechosa=True`, pero
+**2 no** (`img_20260423_192137...`, `img_20260423_193126...`) — es decir,
+medidas absurdas reportadas como si fueran válidas, sin ninguna señal de
+alerta.
+
+**Causa raíz**, confirmada visualizando la máscara cruda antes de limpiar:
+en esas 2 imágenes, el umbral de fondo verde (`green_background_mask_basic`)
+corta la conexión entre el torso y **ambas** mangas -- la franja de patrón
+del puño, con tono cercano al del fondo, actúa como una "grieta" que separa
+la silueta en 3 componentes conexas: torso (grande) + manga izq + manga der
+(cada una ~15-16% del área del torso). `clean_mask_green_style` -- usada
+por *todos* los candidatos de la cascada salvo GrabCut -- llamaba a
+`largest_connected_component`, que se queda **solo** con la componente más
+grande, descartando las 2 mangas enteras. El resultado (solo el torso) es
+una forma razonable en área y circularidad, así que
+`mask_is_suspicious`/`mask_quality_score` no lo detectaban -- a diferencia
+del bug de la sección 1 (donde la máscara resultante sí se veía mal
+formada), acá la máscara *parcial* se ve perfectamente bien, solo que le
+falta 2/3 de la prenda. `partition_regions`, al recibir un torso-solo,
+igual lo divide geométricamente en 3 tercios y llama "manga" a fragmentos
+del propio torso, produciendo medidas sin sentido (ancho de manga > ancho
+de pecho).
+
+**Fix**, en `tp02_reuse.py` (afecta a los 4 módulos por igual, ya que todos
+parten de `segment_garment`): se reemplazó
+`largest_connected_component`/`draw_filled_main_contour` dentro de
+`clean_mask_green_style` por `keep_significant_components`/
+`draw_filled_significant_contours`, que conservan cualquier componente
+secundaria suficientemente parecida a una manga real, en vez de quedarse
+con una sola. El criterio final (ajustado en 3 iteraciones, ver abajo)
+requiere que una componente secundaria cumpla **las tres** condiciones:
+
+1. Área ≥ 8% del área de la componente ya aceptada más cercana
+   (`merge_frac`) -- separa mangas reales (10-20% medido) de specks de
+   ruido de textura/iluminación (<5% medido).
+2. Área ≥ 1% del área total de la imagen (`min_abs_frac`) -- evita que el
+   criterio relativo se vuelva demasiado laxo cuando la propia componente
+   principal ya es anómalamente chica (prenda tan oscura que ni el
+   fragmento de patrón captado llega a ser grande).
+3. Distancia ≤ 12% de `min(alto, ancho)` (`max_gap_frac`) respecto al
+   **conjunto ya aceptado**, no solo a la componente más grande -- el
+   chequeo es iterativo (crecimiento de región): a veces el propio torso
+   queda partido en 2-3 piezas por la franja de patrón, y una manga real
+   puede estar más cerca de la *unión* de esas piezas de torso que de la
+   pieza más grande sola.
+
+**Por qué 3 condiciones y no solo la primera** (documentado porque cada
+iteración se descartó por una razón concreta, no por gusto):
+
+- Con *solo* el criterio de área relativa (`merge_frac=0.08`), una imagen
+  con la componente principal ya muy chica (prenda oscura, solo capturado
+  un fragmento de patrón) empezó a sumar manchas de fondo/equipo
+  (esquinas de la foto) que por casualidad superaban el 8% de un "principal"
+  ya anormalmente pequeño -- visible en `casos_problematicos.png`-style
+  antes/después. Se agregó el piso absoluto (`min_abs_frac`).
+- Con área relativa + piso absoluto pero **sin** distancia, una imagen con
+  fondo/equipo en el borde inferior de la foto (una tira de tela u objeto
+  ajeno, área ~2% de la imagen, bien por encima de ambos pisos) se sumó
+  igual a la máscara -- el ancho de manga volvió a salir absurdo
+  (`img_20260423_191239...`) porque una franja de ruido muy alejada
+  verticalmente del torso infla el alto de columna calculado por
+  `column_heights`. Se agregó el chequeo de distancia máxima
+  (`max_gap_frac=0.12`, calibrado: manga real medida a ~8% de
+  `min(alto,ancho)` de distancia de la principal, ruido de fondo medido a
+  ~16%).
+- Con distancia solo contra la componente *más grande* (no el conjunto
+  aceptado), una imagen donde el propio torso queda partido en 2 piezas
+  por la franja de patrón (piezas muy cercanas entre sí, se fusionan
+  primero) volvió a perder ambas mangas: su distancia a la pieza de torso
+  más grande sola medía 14-15% (por encima del umbral), pero su distancia
+  a la *unión* de las 2 piezas de torso ya fusionadas medía solo 2.9-5.4%
+  (`img_20260423_193110...`). Se cambió a un chequeo iterativo contra el
+  conjunto ya aceptado (crecimiento de región), no contra un solo
+  componente fijo.
+
+**Validación**: en cada iteración se corrieron los 13 tests de paridad
+(IoU≥0.98 contra TP02) y una auditoría completa de las 107 imágenes
+comparando máscara/flag `segmentacion_sospechosa` antes y después. Resultado
+final: **0 regresiones** (ninguna imagen antes correcta pasó a estar
+sospechosa) y **0 filas** con medida anatómicamente absurda sin flag de
+alerta en todo el dataset (antes: 2). 6 imágenes que ya no estaban
+sospechosas mejoraron de forma visible (recuperaron manga completa o
+banda de patrón que antes faltaba), sin ningún caso de deterioro.
+
+## 9. `medicion_valida` no tenía en cuenta `segmentacion_sospechosa`
+
+**Síntoma**: las 25 filas con medidas absurdas de la sección 8 (antes del
+fix de segmentación) tenían `medicion_valida=True` en `mediciones.csv` --
+el propio docstring de `measure_dataset()` ya advertía que esto podía pasar
+("una máscara sospechosa... invalida las medidas aunque `measure_garment()`
+no falle"), pero el código nunca lo implementaba: `medicion_valida` se
+ponía en `True` con solo que `measure_garment()` devolviera un resultado no
+`None`, sin mirar `segmentacion_sospechosa`.
+
+**Fix**: una línea en `dimensional.py::measure_dataset` --
+`row["medicion_valida"] = not segmentacion_sospechosa` (antes: siempre
+`True` en la rama donde `measure_garment()` no falla). Con el fix de la
+sección 8 ya aplicado, esto deja `medicion_valida` como espejo exacto de
+`segmentacion_sospechosa` (77 `True` / 30 `False`) y **0** filas con medida
+absurda marcadas como válidas.
+
+## 10. `barrido_umbral_confianza.png` (Módulo 1) no es un bug, pero necesitaba explicación
+
+**Síntoma reportado por el usuario**: la curva de Precision/Recall/F1 vs.
+umbral de confianza se ve "rara" -- Precision no crece monótonamente al
+principio y todo colapsa a 0 a partir de umbral≈0.8.
+
+**Diagnóstico**: el código (`model.val(conf=th)` de Ultralytics en
+`02b_modulo1_train_eval_gpu.ipynb`) es correcto; lo raro tiene dos causas
+reales, no un bug:
+
+1. El umbral de confianza participa en el NMS (supresión de no-máximos), no
+   solo en el filtro final -- subir el umbral puede hacer sobrevivir una
+   caja *distinta* tras el NMS, no solo "menos cajas". Un vaivén leve de
+   Precision a umbrales bajos es comportamiento real de YOLO.
+2. Con solo 10 imágenes de test, el modelo **nunca predice nada con
+   confianza ≥0.8** en este dataset -- de ahí en adelante no es que la
+   métrica empeore, es que no hay ninguna detección que medir (0/0).
+
+**Fix**: no se cambió el cálculo (sería alterar un resultado real para que
+"se vea mejor"). Se agregó, en la misma celda del barrido: conteo de
+predicciones totales por umbral (`n_predicciones_totales`, nueva columna en
+`barrido_umbral_confianza.csv`), sombreado explícito en el gráfico de la
+zona sin detecciones (`ax.axvspan`), y se restringió la búsqueda de
+"umbral de mejor F1" a los umbrales donde sí hubo al menos una predicción
+(antes, el máximo técnicamente nunca caía en la zona de ceros porque F1=0
+ahí, pero la restricción explícita deja la intención clara en el código,
+no solo en el resultado numérico).

@@ -51,7 +51,7 @@ información incompleta.
 | `resultado_defectos` | RECHAZADO 100, APROBADO 7 |
 | `resultado_dimensional` | APROBADO 77, OBSERVADO 30 |
 | `resultado_color` | APROBADO 97, RECHAZADO 10 |
-| `resultado_patron` | APROBADO 92, OBSERVADO 13, SIN_EVALUAR 2 |
+| `resultado_patron` | APROBADO 91, OBSERVADO 14, SIN_EVALUAR 2 |
 | **`resultado_global`** | **RECHAZADO 101, APROBADO 4, OBSERVADO 2** |
 
 El resultado global está dominado casi por completo por el Módulo 1: como su

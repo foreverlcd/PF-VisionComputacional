@@ -43,6 +43,18 @@ queda marcada como `segmentacion_sospechosa=True` en los CSVs de salida — los
 módulos siguen corriendo sobre ella (para no perder el dato), pero el flag
 permite filtrarla o tratarla con cautela en el análisis.
 
+Dentro de cada candidato (salvo GrabCut), `clean_mask_green_style` limpia la
+máscara cruda con morfología + selección de componentes conexas. Esa
+selección usa `keep_significant_components`/`draw_filled_significant_contours`
+(no la más simple "quedarse con la componente más grande"): conserva
+cualquier componente secundaria que parezca una manga real (suficientemente
+grande, en área absoluta y relativa, y suficientemente cerca del resto de la
+prenda ya aceptada), en vez de descartar todo lo que no sea la única
+componente más grande — necesario porque el umbral a veces corta la
+conexión entre el torso y una manga. Ver
+[07_decisiones_y_correcciones.md](07_decisiones_y_correcciones.md) sección 8
+para el bug real que motivó esto y cómo se calibró.
+
 ## Partición en regiones (`partition_regions`)
 
 Divide la máscara de la prenda en `cuerpo`, `manga_izquierda`, `manga_derecha`

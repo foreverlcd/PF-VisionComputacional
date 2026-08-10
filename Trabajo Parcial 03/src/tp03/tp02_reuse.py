@@ -284,6 +284,91 @@ def largest_connected_component(mask):
     return out
 
 
+def keep_significant_components(mask, merge_frac=0.08, min_abs_frac=0.01, max_gap_frac=0.12):
+    """
+    Como ``largest_connected_component``, pero conserva además cualquier
+    otra componente cuya área sea al menos ``merge_frac`` de la componente
+    más grande, en vez de descartar todo lo que no sea la única más grande.
+
+    Bug real encontrado en TP03 (ver notebook 01 / bitácora de decisiones):
+    en algunas fotos, el umbral de fondo verde corta la conexión entre el
+    torso y una o ambas mangas (p. ej. una sombra o una franja del patrón
+    con tono cercano al del fondo), y ``largest_connected_component`` se
+    quedaba solo con el torso, descartando mangas completas -- sin que
+    ningún chequeo de seguridad lo detectara, porque el torso solo ya es
+    una forma razonable (área y circularidad normales). Calibrado sobre una
+    auditoría de las 107 imágenes del dataset: el ruido real (specks de
+    textura/iluminación) queda casi siempre por debajo del 5% del área de
+    la componente principal, mientras que una manga separada real ronda o
+    supera el 10-20%; ``merge_frac=0.08`` separa ambos casos con margen.
+
+    Dos condiciones adicionales (AND, no OR) para no confundir una manga real
+    con ruido de fondo/equipo grande pero irrelevante:
+
+    - ``min_abs_frac``: área mínima respecto al total de la imagen. Cuando
+      la propia componente principal ya es anómalamente chica (p. ej. una
+      prenda tan oscura que ningún método logra capturar más que un
+      fragmento de patrón), el piso relativo a ``merge_frac`` se vuelve
+      demasiado laxo en términos absolutos.
+    - ``max_gap_frac``: distancia máxima (en píxeles, como fracción de
+      ``min(alto, ancho)``) entre la componente candidata y el conjunto ya
+      aceptado (no solo la principal -- ver más abajo). Una manga real
+      queda separada del torso por un hueco angosto; un objeto de
+      fondo/equipo ajeno a la prenda (p. ej. una tira de tela/cable en el
+      borde inferior de la foto) puede tener área comparable pero está
+      mucho más lejos. ``max_gap_frac=0.12`` separa ambos casos con
+      margen, sin exigir que las componentes se toquen (el hueco real
+      puede ser sustancial, no un simple defecto de anti-aliasing).
+
+    El chequeo de distancia es **iterativo** (crecimiento de región), no
+    solo contra la componente más grande: a veces el torso mismo queda
+    partido en 2-3 piezas por la franja de patrón (piezas cercanas entre
+    sí, se fusionan primero), y una manga real puede estar más cerca de esa
+    unión creciente que de la pieza de torso más grande sola -- medido en
+    un caso real: 14-15% de distancia a la pieza más grande sola, pero solo
+    2.9-5.4% a la unión de las piezas de torso ya fusionadas. Comparar solo
+    contra la pieza más grande hubiera descartado esas mangas de nuevo.
+
+    Estos casos ya quedan marcados por
+    ``mask_is_suspicious``/``mask_fails_hard_safety`` de todos modos si la
+    componente principal es mala, pero estas condiciones evitan ensuciar de
+    forma silenciosa una máscara que de otro modo sería buena (ver el caso
+    de ``img_20260423_191239...`` en la bitácora de decisiones).
+    """
+    mask = (mask > 0).astype(np.uint8) * 255
+    num, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
+    if num <= 1:
+        return mask
+    areas = stats[1:, cv2.CC_STAT_AREA]
+    main_idx = int(np.argmax(areas))
+    main_area = float(areas[main_idx])
+    total_area = float(mask.shape[0] * mask.shape[1])
+    max_gap_px = max_gap_frac * min(mask.shape[0], mask.shape[1])
+
+    candidates = [
+        i for i, a in enumerate(areas)
+        if i != main_idx and a >= merge_frac * main_area and a >= min_abs_frac * total_area
+    ]
+    kept = {main_idx}
+    grown = True
+    while grown and candidates:
+        grown = False
+        kept_mask = np.isin(labels, [1 + i for i in kept]).astype(np.uint8) * 255
+        dist_to_kept = cv2.distanceTransform(255 - kept_mask, cv2.DIST_L2, 5)
+        still_pending = []
+        for i in candidates:
+            if dist_to_kept[labels == (1 + i)].min() <= max_gap_px:
+                kept.add(i)
+                grown = True
+            else:
+                still_pending.append(i)
+        candidates = still_pending
+
+    out = np.zeros_like(mask)
+    out[np.isin(labels, [1 + i for i in kept])] = 255
+    return out
+
+
 def get_main_contour(mask):
     cnts, _ = cv2.findContours((mask > 0).astype(np.uint8) * 255, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     if not cnts:
@@ -296,6 +381,27 @@ def draw_filled_main_contour(mask):
     out = np.zeros_like(mask)
     if cnt is not None:
         cv2.drawContours(out, [cnt], -1, 255, -1)
+    return out
+
+
+def draw_filled_significant_contours(mask, merge_frac=0.08, min_abs_frac=0.01):
+    """Como ``draw_filled_main_contour``, pero rellena todos los contornos
+    externos significativos (ver ``keep_significant_components``), no solo
+    el más grande -- necesario para no perder mangas ya recuperadas por
+    ``keep_significant_components`` antes de este paso. Mismo criterio
+    doble (relativo + piso absoluto) que ``keep_significant_components``."""
+    cnts, _ = cv2.findContours((mask > 0).astype(np.uint8) * 255, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    out = np.zeros_like(mask)
+    if not cnts:
+        return out
+    areas = [cv2.contourArea(c) for c in cnts]
+    main_area = max(areas) if areas else 0.0
+    total_area = float(mask.shape[0] * mask.shape[1])
+    keep = [
+        c for c, a in zip(cnts, areas)
+        if main_area > 0 and a >= merge_frac * main_area and a >= min_abs_frac * total_area
+    ]
+    cv2.drawContours(out, keep, -1, 255, -1)
     return out
 
 
@@ -331,9 +437,9 @@ def clean_mask_green_style(mask, solid=True):
     kernel_close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_close, k_close))
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel_open, iterations=1)
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel_close, iterations=1)
-    mask = largest_connected_component(mask)
+    mask = keep_significant_components(mask)
     if solid:
-        mask = draw_filled_main_contour(mask)
+        mask = draw_filled_significant_contours(mask)
     if np.mean(mask > 0) < 0.008:
         return np.zeros_like(mask)
     return mask

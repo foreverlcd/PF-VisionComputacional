@@ -42,15 +42,15 @@ Cruce por imagen (`cruce_por_imagen.csv`, 107 imágenes) entre
 `segmentacion_sospechosa` (heredado de `tp02_reuse`, ver
 [00_arquitectura.md](00_arquitectura.md)) y los resultados de color/textura:
 
-- **Textura**: el % de parches irregulares promedio es **13.4%** en imágenes
-  con segmentación sospechosa vs. **2.7%** en imágenes con segmentación
+- **Textura**: el % de parches irregulares promedio es **13.2%** en imágenes
+  con segmentación sospechosa vs. **2.6%** en imágenes con segmentación
   confiable — 5x más alto. Es esperable: una máscara que incluye borde de
   fondo o sombra genera parches con textura espuria que el proxy de
   irregularidad marca como anómala. Recomendación directa: filtrar o ponderar
   por `segmentacion_sospechosa` antes de reportar irregularidad de textura en
   un sistema real.
-- **Color**: no hay una asociación clara (9/77 RECHAZADO en segmentación
-  confiable vs. 1/30 en sospechosa) — el color dominante es más robusto a
+- **Color**: no hay una asociación clara (10/77 RECHAZADO en segmentación
+  confiable vs. 0/30 en sospechosa) — el color dominante es más robusto a
   errores de máscara que la textura fina, probablemente porque
   `refine_mask_for_color` ya erosiona agresivamente el borde antes de tomar
   la muestra de color (`erode_mask`, ver `tp02_reuse.py`).

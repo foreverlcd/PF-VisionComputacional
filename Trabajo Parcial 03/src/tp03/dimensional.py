@@ -317,7 +317,13 @@ def measure_dataset(items, segment_fn=None):
             row["apertura_cuello_status"] = "sin_contorno"
         else:
             measures, _debug = out
-            row["medicion_valida"] = True
+            # Corrección (ver bitácora de decisiones): antes esto quedaba
+            # True aunque segmentacion_sospechosa fuera True, contradiciendo
+            # el comentario de más arriba -- una máscara sospechosa (p. ej.
+            # el fondo verde invertido como "prenda") produce un contorno
+            # geométricamente absurdo pero no None, así que measure_garment()
+            # no fallaba y las medidas se reportaban como válidas igual.
+            row["medicion_valida"] = not segmentacion_sospechosa
             row.update(measures)
         rows.append(row)
     return rows

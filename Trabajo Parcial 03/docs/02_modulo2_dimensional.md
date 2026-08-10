@@ -36,6 +36,15 @@ calculan y se guardan (no se descartan), pero quedan marcadas para que el
 análisis de errores y la integración las traten con cautela — no son casos
 donde falte dato, son casos donde el dato es menos confiable.
 
+`medicion_valida` es ahora exactamente `not segmentacion_sospechosa` (antes
+tenía un bug: quedaba `True` con solo que `measure_garment()` no fallara,
+sin mirar si la segmentación de la que partía era sospechosa -- ver
+[07_decisiones_y_correcciones.md](07_decisiones_y_correcciones.md) sección
+9). Auditando el dataset completo por proporciones anatómicamente
+imposibles (p. ej. ancho de manga ≥ ancho de pecho) tras corregir esto y el
+bug de segmentación relacionado (sección 8 de la misma bitácora): **0
+filas** quedan con una medida absurda marcada como válida.
+
 ## Cómo se valida sin cm reales (sin ground truth)
 
 No hay una medida física de referencia para comparar. La validación usada es
@@ -47,12 +56,14 @@ solo sobre las 77 imágenes con segmentación confiable
 
 | Medida | Error % medio | Mediana | Máximo |
 |---|---|---|---|
-| Largo de manga | 3.6% | 1.8% | 62.4% |
-| Sisa | 3.3% | 2.7% | 15.1% |
-| **Ancho de puño** | **28.5%** | 21.6% | 87.3% |
+| Largo de manga | 3.7% | 1.7% | 62.4% |
+| Sisa | 4.8% | 2.9% | 77.3% |
+| **Ancho de puño** | **26.8%** | 20.0% | 74.1% |
 
-Largo de manga y sisa son estables (mediana <3%). **Ancho de puño es la
-medida menos confiable** del módulo (mediana 21.6%, casos hasta 87%) — la
+Largo de manga y sisa son estables (mediana <3%, aunque ambas tienen algún
+caso extremo puntual — ver `tabla_errores_por_imagen.csv`). **Ancho de puño
+sigue siendo la medida menos confiable** del módulo (mediana 20.0%, casos
+hasta 74%) — la
 banda del 5% más cercana a la punta de la manga (`tip_band_frac=0.05`) que
 usa `sleeve_width_and_cuff` es sensible a pequeñas variaciones en dónde cae
 exactamente el extremo detectado de la manga, y a que la manga esté doblada o
@@ -75,10 +86,17 @@ imagen (`results/modulo2/visualizaciones/`,
 notebook). `error_simetria_histogramas.png` muestra la distribución de los 3
 errores porcentuales de la tabla de arriba.
 
-## Bug corregido durante la validación
+## Bugs corregidos durante la validación
 
-La detección original de hombros (vía keypoints) colapsaba con la punta de la
-manga en algunos casos, dando medidas de largo de manga absurdas. Se corrigió
-en `shoulder_collar_peaks()`. Ver
-[07_decisiones_y_correcciones.md](07_decisiones_y_correcciones.md) para el
-detalle.
+- La detección original de hombros (vía keypoints) colapsaba con la punta de
+  la manga en algunos casos, dando medidas de largo de manga absurdas. Se
+  corrigió en `shoulder_collar_peaks()`.
+- La cascada de segmentación compartida (`tp02_reuse.py`) a veces descartaba
+  mangas completas al limpiar la máscara, produciendo medidas de ancho de
+  manga/sisa sin sentido (manga más ancha que el pecho) sin ninguna alerta.
+  Corregido en `keep_significant_components`/`draw_filled_significant_contours`.
+- `medicion_valida` no invalidaba las medidas de una segmentación sospechosa
+  (ver arriba).
+
+Ver [07_decisiones_y_correcciones.md](07_decisiones_y_correcciones.md)
+(secciones 4, 8 y 9) para el detalle de cada uno.
